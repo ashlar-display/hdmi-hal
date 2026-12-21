@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **Requires display-types 0.8.1** (the requirement was `>=0.4.3, <0.7`), so hdmi-hal builds
+  alongside piaf 0.11 and concordance 0.5. The `HdmiForumFrl`, `ColorBitDepth` and
+  `ColorFormat` it re-exports are now display-types 0.8's: a project that names
+  display-types itself moves to 0.8 with it.
+
 ### Internal
+
+- The simulate example uses display-types 0.8.1.
 
 - Coverage runs the shared steps in `ashlar-display/.github`, and the ratchet commit is signed.
 - Coverage runs in its own `coverage.yml`.

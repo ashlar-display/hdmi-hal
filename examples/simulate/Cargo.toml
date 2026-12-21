@@ -9,4 +9,4 @@ publish = false
 
 [dependencies]
 hdmi-hal = { path = "../.." }
-display-types = "0.6"
+display-types = "0.8.1"
