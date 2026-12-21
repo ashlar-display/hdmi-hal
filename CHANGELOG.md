@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
 ### Breaking changes
 
 - **Requires display-types 0.8.1** (the requirement was `>=0.4.3, <0.7`), so hdmi-hal builds
