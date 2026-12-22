@@ -71,6 +71,15 @@ versions. Measure the baseline with the Rust version CI's `stable` uses
 (`cargo +<version> llvm-cov …`), or CI can fail on a baseline that a different local
 version produced.
 
+## Mutation testing
+
+```sh
+cargo install cargo-mutants --locked
+cargo mutants
+```
+
+The results go to `mutants.out/`. See [testing.md](testing.md#mutation-testing).
+
 ## Running the simulate example
 
 ```sh
