@@ -19,4 +19,4 @@ jobs:
     permissions:
       contents: read
       issues: write # the mutants issue
-    uses: ashlar-display/.github/.github/workflows/mutants.yml@4e94b155109da6b7bbb23e53fe9564c89f69e670 # v1.5.0
+    uses: ashlar-display/.github/.github/workflows/mutants.yml@60e76a0af3a6d80317069d3cf70be27136ae3ab1 # v1.5.1
