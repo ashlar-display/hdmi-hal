@@ -170,6 +170,11 @@ mod tests {
         );
         assert_eq!(t.checked_add(Duration::from_micros(2)), None);
         assert_eq!(Timestamp::default().checked_add(Duration::MAX), None);
+        // The longest duration that still fits.
+        assert_eq!(
+            Timestamp::default().checked_add(Duration::from_micros(u64::MAX)),
+            Some(Timestamp::from_micros(u64::MAX))
+        );
     }
 
     #[test]

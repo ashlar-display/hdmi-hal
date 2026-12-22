@@ -49,7 +49,8 @@ time and runs the tests again: a change no test fails on is a missed mutant.
 
 On a pull request CI tests the mutants in the changed lines and fails on a miss. Weekly, and
 by hand, it tests all of them and keeps the misses in one issue labelled `mutants`. A mutant
-that no test can catch is excluded in `.cargo/mutants.toml`, with the reason.
+that no test can catch is excluded in `.cargo/mutants.toml`, with the reason, and listed in
+`.cargo/mutants-excluded.txt`.
 
 ## Philosophy
 
