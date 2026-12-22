@@ -513,7 +513,8 @@ impl DdcCapabilities {
     /// segmented reads; `Some(0)`: segment 0 only); capped at [`MAX_SEGMENT`].
     pub const fn with_max_segment(mut self, max: Option<u8>) -> Self {
         self.max_segment = match max {
-            Some(segment) if segment > MAX_SEGMENT => Some(MAX_SEGMENT),
+            // `>=`, not `>`: the result is the same, and no mutant of `>=` behaves like it.
+            Some(segment) if segment >= MAX_SEGMENT => Some(MAX_SEGMENT),
             other => other,
         };
         self

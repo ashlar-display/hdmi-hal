@@ -1,0 +1,7 @@
+# Mutants that no test can catch, excluded from mutation testing (cargo-mutants). Each entry
+# names its function and change, with the reason no test can tell the mutant apart. What the
+# entries exclude is listed in mutants-excluded.txt.
+exclude_re = [
+    # The two targets' bits differ, so `^` gives the same value as `|`.
+    'replace \| with \^ in DdcCapabilities::general$',
+]
