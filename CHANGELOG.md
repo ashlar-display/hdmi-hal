@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The documentation of `TmdsVideo::pixel_clock_khz` said to multiply a repeated mode's clock by
+  the repetition, whatever the mode. A mode from display-types' VIC table already counts the
+  copies, so that doubled its rate. It now says which modes to multiply.
+
 ### Internal
 
 - Mutation testing (cargo-mutants) runs the shared workflow in `ashlar-display/.github`: on

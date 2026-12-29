@@ -258,8 +258,13 @@ pub enum TmdsClockRatio {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TmdsVideo {
     /// The clock at which pixels reach the TMDS encoder, in kHz: pixel repetition included,
-    /// the deep-colour factor not. For a repeated mode it is the mode's own clock times
-    /// `pixel_repetition + 1`.
+    /// the deep-colour factor not.
+    ///
+    /// Where a mode's clock comes from decides what to pass. A mode held without its copies
+    /// (720 pixels wide at 13 500 kHz) has its clock multiplied by `pixel_repetition + 1`. A
+    /// mode that already counts them is passed as it is: display-types' VIC table holds the
+    /// same format 1440 pixels wide at 27 000 kHz, and multiplying that again would double the
+    /// rate.
     ///
     /// Linux lists 720(1440)x480i (VIC 6) at 13 500 kHz with a double-clock flag
     /// (torvalds/linux `e774d5f1b`, `drivers/gpu/drm/drm_edid.c:791–794`); this field is
