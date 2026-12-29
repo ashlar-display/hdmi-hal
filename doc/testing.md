@@ -10,12 +10,15 @@ crates that drive the traits.
 
 ### Unit tests
 
-Unit tests live in a `#[cfg(test)]` module at the end of each file:
+Unit tests live in a `#[cfg(test)]` module at the end of each file, or in `tests.rs` beside it:
 
 | File | What the tests check |
 |---|---|
-| `src/phy/mod.rs` | A mock `HdmiPhy` records each call: FRL rate, scrambling, FRL output and link training patterns are applied and can be changed; the LTP values match their SCDC encoding; `TxFfeLevel` accepts 0–7 and rejects the rest; the equalization parameters and FFE restrictions keep their register order and default to no restriction; the value types can be hashed |
-| `src/scdc/mod.rs` | `read_block_bytewise`, the fallback for transports that cannot burst-read: it reads consecutive registers, reads nothing for an empty buffer, stops at the first error, wraps past `0xFF`, and works through a trait object; a mock transport's writes read back |
+| `src/cancel.rs` | An `AtomicBool` cancels once set, and `NoCancel` never does |
+| `src/ddc/tests.rs` | Which addresses are usable, how `DdcCapabilities` is built and what it reaches, the error kinds, and a mock `DdcBus`: several users share it through references, empty buffers cause no bus activity, and what its capabilities rule out is refused as unsupported |
+| `src/phy/mod.rs` | Mocks of `FrlPhy`, `TmdsPhy` and `PhyPower` record each call: FRL rate, output, link training patterns and equalization; TMDS configuration, scrambling and output; power, alone and beside the mode traits on one type. The LTP values match their SCDC encoding; `TxFfeLevel` accepts 0–7 and rejects the rest; the equalization parameters and FFE restrictions keep their register order and default to no restriction; low-rate scrambling counts only with a scrambler; the value types can be hashed; the colour types and `tmds_character_rate_khz` are display-types' at both paths |
+| `src/scdc/mod.rs` | `read_block_bytewise`, the fallback for transports that cannot burst-read: it reads consecutive registers, reads nothing for an empty buffer, stops at the first error, wraps past `0xFF`, and works through a trait object; a mock transport's writes read back. `ScdcOverDdc`: one transaction per call at 0x54, bus errors passed through, a bus that cannot serve SCDC refused, and any kind of handle taken |
+| `src/time/mod.rs` | `Timestamp`'s conversions, order, and arithmetic at its limits; `Clock` and `Delay` implemented on one type |
 
 ### Doctests
 

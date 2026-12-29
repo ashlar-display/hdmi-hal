@@ -59,7 +59,7 @@ display-types defines it because negotiation needs it too, without the hardware 
 ```
 display-types   ←   hdmi-hal        ←   culvert
                                     ←   plumbob
-                                    ←   spiritlevel (its procedures, planned)
+                                    ←   spiritlevel
                                     ←   (CEC)
                                     ←   platform backends (sync)
 
