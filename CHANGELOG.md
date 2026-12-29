@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The documentation of `TmdsVideo::pixel_clock_khz` said to multiply a repeated mode's clock by
   the repetition, whatever the mode. A mode from display-types' VIC table already counts the
-  copies, so that doubled its rate. It now says which modes to multiply.
+  copies, so that doubled its rate. It now says which modes to multiply, and that
+  `pixel_repetition` is stated in either case and changes no clock.
 
 ### Internal
 

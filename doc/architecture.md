@@ -445,10 +445,11 @@ that was not stated. The trait's documentation holds the full contract; in short
   tables are keyed by pixel clock, with a column per depth), and one character rate comes
   from several pixel clocks: for RGB and YCbCr 4:4:4 the rate is the pixel clock times the
   bits per component over 8, and for YCbCr 4:2:0 half that (dw-hdmi `dw-hdmi.c:2008–2026` and i915 `intel_hdmi.c:1925–1937`,
-  torvalds/linux `e774d5f1b`). A PHY keyed by the rate ignores the rest. `pixel_clock_khz` is the
+  torvalds/linux `e774d5f1b`); YCbCr 4:2:2 is not scaled by the depth. A PHY keyed by the rate ignores the rest. `pixel_clock_khz` is the
   clock at which pixels reach the TMDS encoder, pixel repetition included and the
   deep-colour factor not (27 000 kHz for 720(1440)x480i). A mode whose clock already counts
-  the copies, as display-types' VIC table holds it, is passed without multiplying again. The
+  the copies, as display-types' VIC table and `ResolvedDisplayConfig` hold it, is passed
+  without multiplying again; `pixel_repetition` states the copies in either case. The
   convention is chosen and
   stated because Linux drivers read a repeated mode's clock both ways: i915 doubles it for
   the port, dw-hdmi takes the mode's clock and refuses double-clocked modes (the field's

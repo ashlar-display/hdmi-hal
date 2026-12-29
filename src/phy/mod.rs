@@ -257,8 +257,9 @@ pub enum TmdsClockRatio {
 /// rate is the pixel clock times the bits per component over 8, and for YCbCr 4:2:0 half
 /// that (dw-hdmi,
 /// torvalds/linux `e774d5f1b` `drivers/gpu/drm/bridge/synopsys/dw-hdmi.c:2008–2026`; i915,
-/// `drivers/gpu/drm/i915/display/intel_hdmi.c:1925–1937`). A PHY keyed by the character rate
-/// ignores this.
+/// `drivers/gpu/drm/i915/display/intel_hdmi.c:1925–1937`). YCbCr 4:2:2 is the exception: its rate
+/// is not scaled by the depth. [`tmds_character_rate_khz`] gives the rate for every format and
+/// depth, with its sources. A PHY keyed by the character rate ignores this.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TmdsVideo {
@@ -267,9 +268,10 @@ pub struct TmdsVideo {
     ///
     /// Where a mode's clock comes from decides what to pass. A mode held without its copies
     /// (720 pixels wide at 13 500 kHz) has its clock multiplied by `pixel_repetition + 1`. A
-    /// mode that already counts them is passed as it is: display-types' VIC table holds the
-    /// same format 1440 pixels wide at 27 000 kHz, and multiplying that again would double the
-    /// rate.
+    /// mode that already counts them is passed as it is: display-types' VIC table and its
+    /// `ResolvedDisplayConfig` hold the same format 1440 pixels wide at 27 000 kHz, and
+    /// multiplying that again would double the rate. Either way this field is 27 000 and
+    /// [`pixel_repetition`](Self::pixel_repetition) is 1.
     ///
     /// Linux lists 720(1440)x480i (VIC 6) at 13 500 kHz with a double-clock flag
     /// (torvalds/linux `e774d5f1b`, `drivers/gpu/drm/drm_edid.c:791–794`); this field is
@@ -286,14 +288,20 @@ pub struct TmdsVideo {
     /// returns an error for a depth or a format the PHY cannot carry.
     pub color_depth: ColorBitDepth,
     /// The colour format. YCbCr 4:2:0 halves the character rate (dw-hdmi and i915, as cited
-    /// on [`TmdsVideo`]).
+    /// on [`TmdsVideo`]), and 4:2:2 is not scaled by the depth.
     pub color_format: ColorFormat,
-    /// Pixel repetition: 0 for none, `n` for each pixel sent `n + 1` times.
+    /// Pixel repetition on the link: 0 for none, `n` for each pixel sent `n + 1` times.
+    ///
+    /// It is stated whether or not the mode's clock already counted the copies, and it scales
+    /// nothing: [`pixel_clock_khz`](Self::pixel_clock_khz) has them in it. display-types gives
+    /// the number as `ResolvedDisplayConfig::effective_pixel_repetition`, or for a VIC as
+    /// `vic_pixel_repetition`.
     pub pixel_repetition: u8,
 }
 
 impl TmdsVideo {
-    /// Constructs `TmdsVideo` with no pixel repetition.
+    /// Constructs `TmdsVideo` with no pixel repetition; for a repeated mode,
+    /// [`with_pixel_repetition`](Self::with_pixel_repetition) states it.
     pub const fn new(
         pixel_clock_khz: u32,
         color_depth: ColorBitDepth,
@@ -307,7 +315,8 @@ impl TmdsVideo {
         }
     }
 
-    /// Sets the pixel repetition (0: none; `n`: each pixel sent `n + 1` times).
+    /// Sets the pixel repetition (0: none; `n`: each pixel sent `n + 1` times). It does not
+    /// change [`pixel_clock_khz`](Self::pixel_clock_khz), which counts the copies already.
     pub const fn with_pixel_repetition(mut self, pixel_repetition: u8) -> Self {
         self.pixel_repetition = pixel_repetition;
         self
