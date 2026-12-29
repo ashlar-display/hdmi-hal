@@ -581,7 +581,9 @@ implement the traits for a reference to its own type), so the choice is made now
 implementation that wants to be shared implements the traits for a reference to its own
 type. That is how one test double serves as clock and delay when a procedure takes them as
 separate arguments (`&C` and `&mut D`): it keeps its time in a `Cell` (an atomic for `Send`
-code) and implements `Delay` for `&Double`. spiritlevel's `TmdsLink` takes them so.
+code) and implements `Delay` for `&Double`. spiritlevel's
+`TmdsLink` takes both by value (`K: Clock`, `D: Delay`): a double implements `Clock` for
+`&Double` as well, and `&double` is passed for each.
 
 **The stack's own `Delay`, not embedded-hal's `DelayNs`:** generic async code bounded by
 embedded-hal-async's `DelayNs` cannot produce a `Send` future, and that crate has no `Send`
