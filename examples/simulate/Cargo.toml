@@ -9,4 +9,5 @@ publish = false
 
 [dependencies]
 hdmi-hal = { path = "../.." }
-display-types = "0.8.1"
+# Pinned as hdmi-hal's own Cargo.toml pins it, until the same release.
+display-types = { version = "0.8.1", git = "https://github.com/ashlar-display/display-types", rev = "8da50e77077de43712ae5cd73bd9186a3487b2f8" }

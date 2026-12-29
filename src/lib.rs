@@ -28,6 +28,10 @@ pub use display_types::cea861::hdmi_forum::HdmiForumFrl;
 /// so that implementations name the same types hdmi-hal does.
 pub use display_types::{ColorBitDepth, ColorFormat};
 
+/// The TMDS character rate `phy::TmdsPhyConfig` takes; re-exported from `display-types` so
+/// that it takes the types hdmi-hal does.
+pub use display_types::tmds_character_rate_khz;
+
 // Compiles and runs the README's examples as doctests.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

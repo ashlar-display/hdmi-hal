@@ -4,6 +4,11 @@ use display_types::cea861::hdmi_forum::HdmiForumFrl;
 /// that implementations name the same types hdmi-hal does, with no direct dependency.
 pub use display_types::{ColorBitDepth, ColorFormat};
 
+/// The TMDS character rate that [`TmdsPhyConfig::character_rate_khz`] takes, from a
+/// [`TmdsVideo`]'s clock, format and depth. Re-exported from `display-types`, so that it takes
+/// the types hdmi-hal does.
+pub use display_types::tmds_character_rate_khz;
+
 /// A link training pattern to be driven on the physical lanes.
 ///
 /// Produced by the link training state machine and passed to [`FrlPhy::send_ltp`].
@@ -252,14 +257,22 @@ pub enum TmdsClockRatio {
 /// rate is the pixel clock times the bits per component over 8, and for YCbCr 4:2:0 half
 /// that (dw-hdmi,
 /// torvalds/linux `e774d5f1b` `drivers/gpu/drm/bridge/synopsys/dw-hdmi.c:2008–2026`; i915,
-/// `drivers/gpu/drm/i915/display/intel_hdmi.c:1925–1937`). A PHY keyed by the character rate
-/// ignores this.
+/// `drivers/gpu/drm/i915/display/intel_hdmi.c:1925–1937`). YCbCr 4:2:2 is the exception: its rate
+/// is the pixel clock at 8, 10 and 12 bits. [`tmds_character_rate_khz`] gives the rate of every
+/// format and depth TMDS carries, with its sources, and `None` for the others, 4:2:2 at 16 bits
+/// among them. A PHY keyed by the character rate ignores this.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TmdsVideo {
-    /// The clock at which pixels reach the TMDS encoder, in kHz: pixel repetition included,
-    /// the deep-colour factor not. For a repeated mode it is the mode's own clock times
-    /// `pixel_repetition + 1`.
+    /// The clock at which pixels reach the TMDS encoder, in kHz: every copy of a repeated pixel
+    /// counted, the deep-colour factor not.
+    ///
+    /// It is the clock of the mode as the link carries it. 480i with each pixel sent twice is
+    /// 1440 pixels wide on the link, at 27 000 kHz: this is 27 000, with
+    /// [`pixel_repetition`](Self::pixel_repetition) 1. A mode that already has the link's width
+    /// and clock, as display-types' VIC table lists it, is passed as it is. One held 720 wide
+    /// at 13 500 kHz has its clock multiplied by the link's width over its own, here 2;
+    /// display-types' `repeated_form` does that where the mode's full timing is given.
     ///
     /// Linux lists 720(1440)x480i (VIC 6) at 13 500 kHz with a double-clock flag
     /// (torvalds/linux `e774d5f1b`, `drivers/gpu/drm/drm_edid.c:791–794`); this field is
@@ -276,14 +289,18 @@ pub struct TmdsVideo {
     /// returns an error for a depth or a format the PHY cannot carry.
     pub color_depth: ColorBitDepth,
     /// The colour format. YCbCr 4:2:0 halves the character rate (dw-hdmi and i915, as cited
-    /// on [`TmdsVideo`]).
+    /// on [`TmdsVideo`]), and 4:2:2 runs at the pixel clock up to 12 bits.
     pub color_format: ColorFormat,
-    /// Pixel repetition: 0 for none, `n` for each pixel sent `n + 1` times.
+    /// Pixel repetition on the link: 0 for none, `n` for each pixel sent `n + 1` times.
+    ///
+    /// It says what the link carries and scales nothing:
+    /// [`pixel_clock_khz`](Self::pixel_clock_khz) has the copies in it.
     pub pixel_repetition: u8,
 }
 
 impl TmdsVideo {
-    /// Constructs `TmdsVideo` with no pixel repetition.
+    /// Constructs `TmdsVideo` with no pixel repetition; for a repeated mode,
+    /// [`with_pixel_repetition`](Self::with_pixel_repetition) states it.
     pub const fn new(
         pixel_clock_khz: u32,
         color_depth: ColorBitDepth,
@@ -297,60 +314,20 @@ impl TmdsVideo {
         }
     }
 
-    /// Sets the pixel repetition (0: none; `n`: each pixel sent `n + 1` times).
+    /// Sets the pixel repetition (0: none; `n`: each pixel sent `n + 1` times). It does not
+    /// change [`pixel_clock_khz`](Self::pixel_clock_khz), which counts the copies already.
     pub const fn with_pixel_repetition(mut self, pixel_repetition: u8) -> Self {
         self.pixel_repetition = pixel_repetition;
         self
-    }
-
-    /// The TMDS character rate this video gives, in kHz, rounded up: the
-    /// [`character_rate_khz`](TmdsPhyConfig::character_rate_khz) a [`TmdsPhyConfig`] for it
-    /// carries.
-    ///
-    /// [`pixel_clock_khz`](Self::pixel_clock_khz) times the deep-colour factor (×5/4 at 10
-    /// bits, ×3/2 at 12, ×2 at 16), except for YCbCr 4:2:2, which runs at the pixel clock at
-    /// any depth up to 12 bits, and halved for YCbCr 4:2:0. Pixel repetition is already in
-    /// the pixel clock. The DRM helper and dw-hdmi compute it so, and i915 agrees for the
-    /// formats it carries (torvalds/linux `e774d5f1b`:
-    /// `display/drm_hdmi_helper.c:225–257`, `bridge/synopsys/dw-hdmi.c:2008–2026`,
-    /// `i915/display/intel_hdmi.c:1925–1938`). They round to the nearest Hz; this rounds up to
-    /// the next kHz, so a rate just above a threshold, such as 340 000.5 kHz, is never taken
-    /// for one at or below it.
-    ///
-    /// `None` for a depth TMDS does not carry (6 or 14 bits, or one added to
-    /// [`ColorBitDepth`] later), YCbCr 4:2:2 above 12 bits (the helper refuses it), a format
-    /// added to [`ColorFormat`] later, or a rate above `u32::MAX` kHz.
-    #[must_use]
-    pub const fn character_rate_khz(&self) -> Option<u32> {
-        let (num, den): (u64, u64) = match self.color_depth {
-            ColorBitDepth::Depth8 => (1, 1),
-            ColorBitDepth::Depth10 => (5, 4),
-            ColorBitDepth::Depth12 => (3, 2),
-            ColorBitDepth::Depth16 => (2, 1),
-            _ => return None,
-        };
-        let (num, den) = match self.color_format {
-            ColorFormat::Rgb444 | ColorFormat::YCbCr444 => (num, den),
-            ColorFormat::YCbCr420 => (num, den * 2),
-            // 4:2:2 runs at the pixel clock up to 12 bits; the rest is a format added later.
-            ColorFormat::YCbCr422 if !matches!(self.color_depth, ColorBitDepth::Depth16) => (1, 1),
-            _ => return None,
-        };
-        let rate = (self.pixel_clock_khz as u64 * num).div_ceil(den);
-        if rate > u32::MAX as u64 {
-            None
-        } else {
-            Some(rate as u32)
-        }
     }
 }
 
 /// What [`TmdsPhy::configure`] sets.
 ///
 /// The caller guarantees that [`character_rate_khz`](Self::character_rate_khz) is the rate
-/// [`video`](Self::video) gives, rounded up, as [`TmdsVideo::character_rate_khz`] computes
-/// it. A PHY may configure itself from either: the character rate, or the video it comes
-/// from.
+/// [`video`](Self::video) gives, rounded up, as [`tmds_character_rate_khz`] computes it from
+/// the video's clock, format and depth. A PHY may configure itself from either: the character
+/// rate, or the video it comes from.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TmdsPhyConfig {
@@ -538,87 +515,6 @@ pub trait PhyPower {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_character_rate_follows_depth_and_format() {
-        let video = |clock, depth, format| TmdsVideo::new(clock, depth, format);
-        let rgb = ColorFormat::Rgb444;
-        // 4K60 at 8, 10, 12 and 16 bits.
-        assert_eq!(
-            video(594_000, ColorBitDepth::Depth8, rgb).character_rate_khz(),
-            Some(594_000)
-        );
-        assert_eq!(
-            video(297_000, ColorBitDepth::Depth10, rgb).character_rate_khz(),
-            Some(371_250)
-        );
-        assert_eq!(
-            video(297_000, ColorBitDepth::Depth12, rgb).character_rate_khz(),
-            Some(445_500)
-        );
-        assert_eq!(
-            video(297_000, ColorBitDepth::Depth16, rgb).character_rate_khz(),
-            Some(594_000)
-        );
-        // YCbCr 4:4:4 as RGB; 4:2:2 at the pixel clock up to 12 bits, none above.
-        let ycc = |format, depth| video(297_000, depth, format).character_rate_khz();
-        assert_eq!(
-            ycc(ColorFormat::YCbCr444, ColorBitDepth::Depth12),
-            Some(445_500)
-        );
-        assert_eq!(
-            ycc(ColorFormat::YCbCr422, ColorBitDepth::Depth8),
-            Some(297_000)
-        );
-        assert_eq!(
-            ycc(ColorFormat::YCbCr422, ColorBitDepth::Depth10),
-            Some(297_000)
-        );
-        assert_eq!(
-            ycc(ColorFormat::YCbCr422, ColorBitDepth::Depth12),
-            Some(297_000)
-        );
-        assert_eq!(ycc(ColorFormat::YCbCr422, ColorBitDepth::Depth16), None);
-        // 4:2:0 halves, after the deep-colour factor.
-        let yuv420 = ColorFormat::YCbCr420;
-        assert_eq!(
-            video(594_000, ColorBitDepth::Depth8, yuv420).character_rate_khz(),
-            Some(297_000)
-        );
-        assert_eq!(
-            video(594_000, ColorBitDepth::Depth10, yuv420).character_rate_khz(),
-            Some(371_250)
-        );
-        // Rounded up, never truncated: 272 001.25 kHz becomes 272 002.
-        assert_eq!(
-            video(217_601, ColorBitDepth::Depth10, rgb).character_rate_khz(),
-            Some(272_002)
-        );
-        assert_eq!(
-            video(1, ColorBitDepth::Depth8, yuv420).character_rate_khz(),
-            Some(1)
-        );
-        // Depths TMDS does not carry, and overflow.
-        assert_eq!(
-            video(148_500, ColorBitDepth::Depth6, rgb).character_rate_khz(),
-            None
-        );
-        assert_eq!(
-            video(148_500, ColorBitDepth::Depth14, rgb).character_rate_khz(),
-            None
-        );
-        assert_eq!(
-            video(u32::MAX, ColorBitDepth::Depth16, rgb).character_rate_khz(),
-            None
-        );
-        assert_eq!(
-            video(u32::MAX, ColorBitDepth::Depth8, rgb).character_rate_khz(),
-            Some(u32::MAX)
-        );
-        const RATE: Option<u32> =
-            TmdsVideo::new(148_500, ColorBitDepth::Depth8, ColorFormat::Rgb444)
-                .character_rate_khz();
-        assert_eq!(RATE, Some(148_500));
-    }
     use display_types::cea861::hdmi_forum::HdmiForumFrl;
 
     /// A minimal `FrlPhy` that records what it is given. The tests that drive it method by
@@ -943,6 +839,28 @@ mod tests {
         let _: crate::ColorBitDepth = depth;
         let format: ColorFormat = display_types::ColorFormat::YCbCr420;
         let _: crate::ColorFormat = format;
+    }
+
+    /// The re-exported function takes a video's fields as they are, and gives the rate its
+    /// configuration carries.
+    #[test]
+    fn the_character_rate_is_display_types_at_both_paths() {
+        let rate = |video: TmdsVideo| {
+            let (clock, format, depth) =
+                (video.pixel_clock_khz, video.color_format, video.color_depth);
+            let rate = tmds_character_rate_khz(clock, format, depth);
+            assert_eq!(rate, crate::tmds_character_rate_khz(clock, format, depth));
+            rate
+        };
+        assert_eq!(rate(VIDEO_4K60), Some(594_000));
+        assert_eq!(
+            rate(TmdsVideo::new(
+                594_000,
+                ColorBitDepth::Depth10,
+                ColorFormat::YCbCr420
+            )),
+            Some(371_250)
+        );
     }
 
     #[test]

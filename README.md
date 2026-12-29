@@ -91,11 +91,13 @@ flowchart LR
     hal["hdmi-hal"]
     culvert["culvert"]
     plumbob["plumbob"]
+    spiritlevel["spiritlevel"]
     be["platform backends (e.g. hdmi-hal-i2c-dev)"]
 
     dt --> hal
     hal --> culvert
     hal --> plumbob
+    hal --> spiritlevel
     hal --> be
 ```
 

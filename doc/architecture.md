@@ -49,20 +49,23 @@ The following are explicitly out of scope:
 ## Dependency Position
 
 `hdmi-hal` depends on `display-types` for shared HDMI vocabulary types (`HdmiForumFrl`,
-`FrlRate`, and `ColorBitDepth` and `ColorFormat` in `TmdsVideo`). It does not depend on
+and `ColorBitDepth` and `ColorFormat` in `TmdsVideo`). It does not depend on
 `piaf`, `concordance`, or any other stack crate. The types its public signatures use are
 re-exported (`HdmiForumFrl` at the root; `ColorBitDepth` and `ColorFormat` at the root and
-in `phy`), so an implementation depends on `hdmi-hal` alone.
+in `phy`), so an implementation depends on `hdmi-hal` alone. `tmds_character_rate_khz` is
+re-exported beside the last two: it gives the rate a `TmdsPhyConfig` must carry, and
+display-types defines it because negotiation needs it too, without the hardware traits.
 
 ```
 display-types   ←   hdmi-hal        ←   culvert
                                     ←   plumbob
-                                    ←   spiritlevel (its procedures, planned)
+                                    ←   spiritlevel
                                     ←   (CEC)
                                     ←   platform backends (sync)
 
 display-types   ←   hdmi-hal-async  ←   culvert-async
 hdmi-hal        ↗                   ←   plumbob-async
+                                    ←   spiritlevel-async
                                     ←   platform backends (Embassy / async)
 ```
 
@@ -443,13 +446,19 @@ that was not stated. The trait's documentation holds the full contract; in short
   tables are keyed by pixel clock, with a column per depth), and one character rate comes
   from several pixel clocks: for RGB and YCbCr 4:4:4 the rate is the pixel clock times the
   bits per component over 8, and for YCbCr 4:2:0 half that (dw-hdmi `dw-hdmi.c:2008–2026` and i915 `intel_hdmi.c:1925–1937`,
-  torvalds/linux `e774d5f1b`). A PHY keyed by the rate ignores the rest. `pixel_clock_khz` is the
+  torvalds/linux `e774d5f1b`); YCbCr 4:2:2 runs at the pixel clock up to 12 bits, and has
+  no rate at 16. A PHY keyed by the rate ignores the rest. `pixel_clock_khz` is the
   clock at which pixels reach the TMDS encoder, pixel repetition included and the
-  deep-colour factor not (27 000 kHz for 720(1440)x480i). The convention is chosen and
+  deep-colour factor not (27 000 kHz for 720(1440)x480i). It is
+  the clock of the mode as the link carries it: one that already has the link's width and
+  clock, as display-types' VIC table lists it, is passed as it is. `pixel_repetition` states
+  the copies and scales nothing. The
+  convention is chosen and
   stated because Linux drivers read a repeated mode's clock both ways: i915 doubles it for
   the port, dw-hdmi takes the mode's clock and refuses double-clocked modes (the field's
   documentation cites both). The caller guarantees that `character_rate_khz` is the rate
-  `video` gives, rounded up, so a PHY may configure itself from either. Further inputs go
+  `video` gives, rounded up, as `tmds_character_rate_khz` computes it, so a PHY may
+  configure itself from either. Further inputs go
   into `TmdsVideo`, which is `#[non_exhaustive]`, so adding one is not breaking. `color_depth`
   is display-types' EDID depth type, which names depths a PHY may not carry; `configure`
   returns an error for a depth or format the PHY cannot carry. An
@@ -572,8 +581,9 @@ implement the traits for a reference to its own type), so the choice is made now
 implementation that wants to be shared implements the traits for a reference to its own
 type. That is how one test double serves as clock and delay when a procedure takes them as
 separate arguments (`&C` and `&mut D`): it keeps its time in a `Cell` (an atomic for `Send`
-code) and implements `Delay` for `&Double`. Whether the procedures take one value or two is
-settled with their types, in the TMDS bring-up prototype.
+code) and implements `Delay` for `&Double`. spiritlevel's
+`TmdsLink` takes both by value (`K: Clock`, `D: Delay`): a double implements `Clock` for
+`&Double` as well, and `&double` is passed for each.
 
 **The stack's own `Delay`, not embedded-hal's `DelayNs`:** generic async code bounded by
 embedded-hal-async's `DelayNs` cannot produce a `Send` future, and that crate has no `Send`
