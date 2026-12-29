@@ -52,7 +52,9 @@ The following are explicitly out of scope:
 `FrlRate`, and `ColorBitDepth` and `ColorFormat` in `TmdsVideo`). It does not depend on
 `piaf`, `concordance`, or any other stack crate. The types its public signatures use are
 re-exported (`HdmiForumFrl` at the root; `ColorBitDepth` and `ColorFormat` at the root and
-in `phy`), so an implementation depends on `hdmi-hal` alone.
+in `phy`), so an implementation depends on `hdmi-hal` alone. `tmds_character_rate_khz` is
+re-exported beside the last two: it gives the rate a `TmdsPhyConfig` must carry, and
+display-types defines it because negotiation needs it too, without the hardware traits.
 
 ```
 display-types   ←   hdmi-hal        ←   culvert
@@ -451,7 +453,8 @@ that was not stated. The trait's documentation holds the full contract; in short
   stated because Linux drivers read a repeated mode's clock both ways: i915 doubles it for
   the port, dw-hdmi takes the mode's clock and refuses double-clocked modes (the field's
   documentation cites both). The caller guarantees that `character_rate_khz` is the rate
-  `video` gives, rounded up, so a PHY may configure itself from either. Further inputs go
+  `video` gives, rounded up, as `tmds_character_rate_khz` computes it, so a PHY may
+  configure itself from either. Further inputs go
   into `TmdsVideo`, which is `#[non_exhaustive]`, so adding one is not breaking. `color_depth`
   is display-types' EDID depth type, which names depths a PHY may not carry; `configure`
   returns an error for a depth or format the PHY cannot carry. An

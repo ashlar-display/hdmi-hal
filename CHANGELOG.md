@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **The next display-types is required**, for now pinned to a commit of its develop. The
+  `HdmiForumFrl`, `ColorBitDepth` and `ColorFormat` that hdmi-hal re-exports are its.
+- **`TmdsVideo::character_rate_khz` is removed.** Call `tmds_character_rate_khz` with the
+  video's `pixel_clock_khz`, `color_format` and `color_depth`: the same rate, from
+  display-types, which holds the stack's one definition of it.
+
+### Added
+
+- `tmds_character_rate_khz`, re-exported from display-types at the root and in `phy`.
+
 ### Fixed
 
 - The documentation of `TmdsVideo::pixel_clock_khz` said to multiply a repeated mode's clock by
