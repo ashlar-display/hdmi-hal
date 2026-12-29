@@ -258,20 +258,21 @@ pub enum TmdsClockRatio {
 /// that (dw-hdmi,
 /// torvalds/linux `e774d5f1b` `drivers/gpu/drm/bridge/synopsys/dw-hdmi.c:2008–2026`; i915,
 /// `drivers/gpu/drm/i915/display/intel_hdmi.c:1925–1937`). YCbCr 4:2:2 is the exception: its rate
-/// is not scaled by the depth. [`tmds_character_rate_khz`] gives the rate for every format and
-/// depth, with its sources. A PHY keyed by the character rate ignores this.
+/// is the pixel clock at 8, 10 and 12 bits. [`tmds_character_rate_khz`] gives the rate of every
+/// format and depth TMDS carries, with its sources, and `None` for the others, 4:2:2 at 16 bits
+/// among them. A PHY keyed by the character rate ignores this.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TmdsVideo {
-    /// The clock at which pixels reach the TMDS encoder, in kHz: pixel repetition included,
-    /// the deep-colour factor not.
+    /// The clock at which pixels reach the TMDS encoder, in kHz: every copy of a repeated pixel
+    /// counted, the deep-colour factor not.
     ///
-    /// Where a mode's clock comes from decides what to pass. A mode held without its copies
-    /// (720 pixels wide at 13 500 kHz) has its clock multiplied by `pixel_repetition + 1`. A
-    /// mode that already counts them is passed as it is: display-types' VIC table and its
-    /// `ResolvedDisplayConfig` hold the same format 1440 pixels wide at 27 000 kHz, and
-    /// multiplying that again would double the rate. Either way this field is 27 000 and
-    /// [`pixel_repetition`](Self::pixel_repetition) is 1.
+    /// It is the clock of the mode as the link carries it. 480i with each pixel sent twice is
+    /// 1440 pixels wide on the link, at 27 000 kHz: this is 27 000, with
+    /// [`pixel_repetition`](Self::pixel_repetition) 1. A mode that already has the link's width
+    /// and clock, as display-types' VIC table lists it, is passed as it is. One held 720 wide
+    /// at 13 500 kHz has its clock multiplied by the link's width over its own, here 2;
+    /// display-types' `repeated_form` does that where the mode's full timing is given.
     ///
     /// Linux lists 720(1440)x480i (VIC 6) at 13 500 kHz with a double-clock flag
     /// (torvalds/linux `e774d5f1b`, `drivers/gpu/drm/drm_edid.c:791–794`); this field is
@@ -288,14 +289,12 @@ pub struct TmdsVideo {
     /// returns an error for a depth or a format the PHY cannot carry.
     pub color_depth: ColorBitDepth,
     /// The colour format. YCbCr 4:2:0 halves the character rate (dw-hdmi and i915, as cited
-    /// on [`TmdsVideo`]), and 4:2:2 is not scaled by the depth.
+    /// on [`TmdsVideo`]), and 4:2:2 runs at the pixel clock up to 12 bits.
     pub color_format: ColorFormat,
     /// Pixel repetition on the link: 0 for none, `n` for each pixel sent `n + 1` times.
     ///
-    /// It is stated whether or not the mode's clock already counted the copies, and it scales
-    /// nothing: [`pixel_clock_khz`](Self::pixel_clock_khz) has them in it. display-types gives
-    /// the number as `ResolvedDisplayConfig::effective_pixel_repetition`, or for a VIC as
-    /// `vic_pixel_repetition`.
+    /// It says what the link carries and scales nothing:
+    /// [`pixel_clock_khz`](Self::pixel_clock_khz) has the copies in it.
     pub pixel_repetition: u8,
 }
 
